@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+dist/
+
+# ローカルデータ（取引履歴などの個人データはリポジトリに含めない）
+*.db
+
+# Claude Code のローカル設定
+.claude/settings.local.json
+
+# macOS
+.DS_Store
