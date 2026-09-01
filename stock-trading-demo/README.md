@@ -35,19 +35,39 @@ stock-trading-demo/
 
 ## 起動方法
 
+バックエンドとフロントエンドを **それぞれ別のターミナル** で起動します。Mac / Linux と Windows (PowerShell) でコマンドが異なる箇所は両方を記載しています。
+
 ### 1. バックエンド（localhost:8000）
+
+**Mac / Linux**
 
 ```bash
 cd backend
-python3 -m venv .venv                # 初回のみ
-./.venv/bin/pip install -r requirements.txt   # 初回のみ
+python3 -m venv .venv                          # 初回のみ
+./.venv/bin/pip install -r requirements.txt    # 初回のみ
 ./.venv/bin/uvicorn app.main:app --reload --port 8000
 ```
+
+**Windows (PowerShell)**
+
+Windows の仮想環境は `bin/` ではなく `Scripts/` に実行ファイルが置かれるため、パスが異なります。
+
+```powershell
+cd backend
+py -m venv .venv                                                 # 初回のみ
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt    # 初回のみ
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+> 💡 `py` コマンドが無い場合は `python -m venv .venv` を使ってください。
+> 💡 PowerShell では `&&` が使えません（Windows PowerShell 5.1 の場合）。コマンドは1行ずつ実行してください。
 
 - API ドキュメント（Swagger UI）: http://localhost:8000/docs
 - ヘルスチェック: http://localhost:8000/api/health
 
 ### 2. フロントエンド（localhost:5173）
+
+npm のコマンドは Mac / Linux / Windows 共通です。
 
 ```bash
 cd frontend
@@ -62,6 +82,8 @@ npm run dev
 起動中のターミナルで **Ctrl + C** を押すと、そのサーバーが停止します。
 
 ターミナルを閉じてしまった場合など、バックグラウンドで動き続けているときは以下のコマンドで停止できます。
+
+### Mac / Linux
 
 ```bash
 # バックエンド（uvicorn）を停止
@@ -78,6 +100,27 @@ lsof -i :8000 -i :5173 | grep LISTEN
 ```
 
 > 💡 ポートを指定して止めたい場合は `lsof -ti :8000 | xargs kill` のようにも書けます。
+
+### Windows (PowerShell)
+
+Windows には `pkill` / `lsof` がありません。ポート番号からプロセスを特定して停止します。
+
+```powershell
+# バックエンド（ポート8000）を停止
+Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
+
+# フロントエンド（ポート5173）を停止
+Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
+```
+
+ポートが解放されたかは次のコマンドで確認できます（何も表示されなければ停止済み）。
+
+```powershell
+Get-NetTCPConnection -LocalPort 8000,5173 -State Listen -ErrorAction SilentlyContinue
+```
+
+> 💡 プロセスIDだけ確認したい場合は `netstat -ano | findstr ":8000 :5173"` でも調べられます。
+
 > データは SQLite に保存されているため、サーバーを停止しても取引データは失われません。
 
 ## 主な機能
@@ -102,3 +145,16 @@ Yahoo Finance との通信に失敗した場合は、期限切れでもキャッ
 ## データの永続化
 
 売買・保有・ウォッチリスト・口座残高はすべて `backend/trading_demo.db`（SQLite）に保存され、再起動後も引き継がれます。完全に初期化したい場合はこのファイルを削除して再起動してください。
+
+```bash
+# Mac / Linux
+rm backend/trading_demo.db
+```
+
+```powershell
+# Windows (PowerShell)
+Remove-Item backend\trading_demo.db
+```
+
+> 💡 アプリ内のダッシュボードにある「口座をリセット」ボタンでも、DBファイルを消さずに初期資金の状態へ戻せます。
+
