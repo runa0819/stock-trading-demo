@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
+import { useSim } from '../context/SimContext'
 import { fmtMoney, fmtPercent, fmtSigned, plClass } from '../utils/format'
 
 const POLL_MS = 30_000
 
 export default function Watchlist() {
+  const { sim } = useSim()
   const [items, setItems] = useState(null)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -22,11 +24,13 @@ export default function Watchlist() {
     }
   }, [])
 
+  // リアルタイムモードでは一定間隔で、リプレイ中は仮想日が変わるたびに更新する
   useEffect(() => {
     load()
+    if (sim.active) return undefined
     const t = setInterval(load, POLL_MS)
     return () => clearInterval(t)
-  }, [load])
+  }, [load, sim.active, sim.virtual_date])
 
   const add = async (e) => {
     e.preventDefault()

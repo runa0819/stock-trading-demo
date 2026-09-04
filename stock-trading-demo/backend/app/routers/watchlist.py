@@ -47,8 +47,9 @@ def add_to_watchlist(req: WatchlistAddRequest, db: Session = Depends(get_db)):
 
     try:
         q = stock_service.get_quote(db, ticker)
-    except StockNotFoundError:
-        raise HTTPException(status_code=404, detail=f"銘柄が見つかりません: {ticker}")
+    except StockNotFoundError as e:
+        raise HTTPException(status_code=404,
+                            detail=e.message or f"銘柄が見つかりません: {ticker}")
 
     item = WatchlistItem(ticker=ticker, name=q.name)
     db.add(item)

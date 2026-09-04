@@ -16,6 +16,7 @@ class StockPrice(BaseModel):
     currency: str = "JPY"
     is_cached: bool = False              # yfinance障害等でキャッシュ値を返した場合 True
     fetched_at: datetime
+    as_of: str | None = None             # リプレイモード時の仮想日 "YYYY-MM-DD"
 
 
 class HistoryPoint(BaseModel):
@@ -110,3 +111,58 @@ class WatchlistItemResponse(BaseModel):
 class StatusResponse(BaseModel):
     status: str
     detail: str | None = None
+
+
+# ---------- ヒストリカル・リプレイ ----------
+
+class SimCreateRequest(BaseModel):
+    start_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    end_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    seconds_per_day: float = Field(gt=0, le=3600)
+    initial_cash: float | None = Field(default=None, gt=0)
+    tickers: list[str] = Field(default_factory=list, max_length=20)
+    name: str = ""
+
+
+class SimSpeedRequest(BaseModel):
+    seconds_per_day: float = Field(gt=0, le=3600)
+
+
+class SimStepRequest(BaseModel):
+    days: int = Field(default=1, ge=-5000, le=5000)
+
+
+class SimSeekRequest(BaseModel):
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class SimState(BaseModel):
+    active: bool
+    id: int | None = None
+    name: str = ""
+    status: str | None = None            # paused / running / finished
+    start_date: str | None = None
+    end_date: str | None = None
+    virtual_date: str | None = None      # 仮想時点の日付
+    day_index: int | None = None         # 0 始まりの営業日インデックス
+    total_days: int | None = None
+    progress: float | None = None        # 0.0 - 1.0
+    seconds_per_day: float | None = None
+    initial_cash: float | None = None
+    cash_balance: float | None = None
+
+
+class SimSessionSummary(BaseModel):
+    id: int
+    name: str
+    status: str
+    is_active: bool
+    start_date: str
+    end_date: str
+    virtual_date: str
+    day_index: int
+    total_days: int
+    seconds_per_day: float
+    initial_cash: float
+    cash_balance: float
+    created_at: datetime

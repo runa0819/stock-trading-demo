@@ -1,31 +1,47 @@
-"""yfinance 連携ロジック。
+"""株価取得ロジック。
 
-- 現在値は price_cache テーブルに保存し、TTL 内はキャッシュを返す（API節約）
-- yfinance が通信エラー等で失敗した場合は、期限切れでもキャッシュ値を
-  is_cached=True で返すフォールバックを行う
+2つのモードを透過的に切り替える。
+
+- リアルタイムモード（既定）: yfinance から現在値を取得。price_cache に保存し、
+  TTL 内はキャッシュを返す（API節約）。yfinance が通信エラー等で失敗した場合は、
+  期限切れでもキャッシュ値を is_cached=True で返すフォールバックを行う。
+- リプレイモード: アクティブな SimSession があるとき、その仮想時点の日足終値を
+  「現在値」として返す。仮想時点より未来のデータは返さない。
+
+呼び出し側（routers）はモードを意識しなくてよい。
 """
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, time, timedelta, timezone
 
 import yfinance as yf
 from sqlalchemy.orm import Session
 
 from ..config import PRICE_CACHE_TTL
 from ..models import PriceCache
+from . import sim_service
 
 logger = logging.getLogger(__name__)
 
 VALID_PERIODS = {"1mo": "1mo", "3mo": "3mo", "6mo": "6mo", "1y": "1y"}
 
+# リプレイモードでチャートに出す遡り日数（暦日）
+SIM_LOOKBACK_DAYS = {"1mo": 31, "3mo": 92, "6mo": 183, "1y": 366}
+
 
 class StockNotFoundError(Exception):
     """銘柄が見つからない、かつキャッシュも無い場合"""
+
+    def __init__(self, ticker: str, message: str | None = None):
+        self.ticker = ticker
+        self.message = message
+        super().__init__(message or ticker)
 
 
 class Quote:
     def __init__(self, ticker: str, name: str, price: float,
                  prev_close: float | None, currency: str,
-                 fetched_at: datetime, is_cached: bool):
+                 fetched_at: datetime, is_cached: bool,
+                 as_of: str | None = None):
         self.ticker = ticker
         self.name = name
         self.price = price
@@ -33,6 +49,7 @@ class Quote:
         self.currency = currency
         self.fetched_at = fetched_at
         self.is_cached = is_cached
+        self.as_of = as_of  # リプレイモードのときの仮想日 "YYYY-MM-DD"
 
     @property
     def change(self) -> float | None:
@@ -93,8 +110,49 @@ def _fetch_from_yfinance(ticker: str) -> tuple[str, float, float | None, str]:
     return name, float(price), (float(prev_close) if prev_close else None), currency
 
 
+def virtual_datetime(d) -> datetime:
+    """仮想日を「その日の大引け」の datetime にする。
+
+    06:00 UTC = 15:00 JST。画面は ja-JP のローカル時刻で表示するため、
+    日本時間で見たときに日付がずれず、東証の大引け時刻になるよう合わせている。
+    """
+    return datetime.combine(d, time(6, 0), tzinfo=timezone.utc)
+
+
+def _sim_quote(db: Session, session, ticker: str) -> Quote:
+    """リプレイモードでの現在値（＝仮想時点の日足終値）。"""
+    try:
+        series, bar, prev, on = sim_service.quote_at(db, session, ticker)
+    except sim_service.NoBarYetError as e:
+        if e.first_bar_date:
+            msg = (f"{ticker} はこの時点ではまだ株価データがありません"
+                   f"（最初のデータ: {e.first_bar_date}）")
+        else:
+            msg = f"銘柄が見つかりません: {ticker}"
+        raise StockNotFoundError(ticker, msg) from e
+    except Exception as e:
+        logger.warning("sim quote failed for %s: %s", ticker, e)
+        raise StockNotFoundError(ticker, f"株価データを取得できません: {ticker}") from e
+
+    return Quote(
+        ticker=ticker,
+        name=series.name or ticker,
+        price=round(bar.close, 4),
+        prev_close=round(prev.close, 4) if prev is not None else None,
+        currency=series.currency or "JPY",
+        fetched_at=virtual_datetime(on),
+        is_cached=False,
+        as_of=bar.date,
+    )
+
+
 def get_quote(db: Session, ticker: str, force_refresh: bool = False) -> Quote:
     ticker = normalize_ticker(ticker)
+
+    session = sim_service.get_active_session(db)
+    if session is not None:
+        return _sim_quote(db, session, ticker)
+
     now = datetime.now(timezone.utc)
     cache: PriceCache | None = db.get(PriceCache, ticker)
 
@@ -137,10 +195,27 @@ def get_quote(db: Session, ticker: str, force_refresh: bool = False) -> Quote:
 
 
 def get_history(db: Session, ticker: str, period: str) -> list[dict]:
-    """日足終値の履歴を返す。[{date, close}, ...]"""
+    """日足終値の履歴を返す。[{date, close}, ...]
+
+    リプレイモードでは仮想時点までで打ち切る（未来を見せない）。
+    """
     ticker = normalize_ticker(ticker)
     if period not in VALID_PERIODS:
         raise ValueError(f"invalid period: {period}")
+
+    session = sim_service.get_active_session(db)
+    if session is not None:
+        on = sim_service.current_date(db, session)
+        try:
+            sim_service.ensure_session_bars(db, ticker, session)
+        except sim_service.NoBarYetError as e:
+            raise StockNotFoundError(ticker, f"銘柄が見つかりません: {ticker}") from e
+        since = on - timedelta(days=SIM_LOOKBACK_DAYS[period])
+        bars = sim_service.bars_up_to(db, ticker, on, since=since)
+        if not bars:
+            raise StockNotFoundError(
+                ticker, f"{ticker} はこの時点ではまだ株価データがありません")
+        return [{"date": b.date, "close": round(b.close, 4)} for b in bars]
 
     hist = yf.Ticker(ticker).history(period=VALID_PERIODS[period], interval="1d")
     if hist.empty:

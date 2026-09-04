@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { fmtVirtualDate, useSim } from '../context/SimContext'
 import PriceChart from '../components/PriceChart'
 import TradePanel from '../components/TradePanel'
 import { fmtMoney, fmtPercent, fmtSigned, plClass } from '../utils/format'
@@ -13,6 +14,7 @@ const PERIODS = [
 ]
 
 export default function Trade() {
+  const { sim } = useSim()
   const [searchParams, setSearchParams] = useSearchParams()
   const initialTicker = searchParams.get('ticker') || ''
 
@@ -62,6 +64,28 @@ export default function Trade() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // リプレイ中は仮想日が進むたびに、表示中の銘柄の株価・チャートを取り直す
+  useEffect(() => {
+    if (!sim.active || !quote) return undefined
+    let cancelled = false
+    ;(async () => {
+      try {
+        const q = await api.getPrice(quote.ticker)
+        const h = await api.getHistory(quote.ticker, period)
+        if (cancelled) return
+        setQuote(q)
+        setHistory(h)
+        await loadAccountAndHolding(q.ticker)
+      } catch (e) {
+        if (!cancelled) setError(e.message)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sim.active, sim.virtual_date])
+
   const changePeriod = async (p) => {
     setPeriod(p)
     if (quote) {
@@ -86,7 +110,9 @@ export default function Trade() {
     <div>
       <h1 className="page-title">取引</h1>
       <p className="page-sub">
-        銘柄コードを入力して株価チャートを確認し、仮想資金で売買できます（例: 7203 / 9984.T / AAPL）
+        {sim.active
+          ? `${fmtVirtualDate(sim.virtual_date)} 時点の株価で売買します。チャートもこの日までしか表示されません（例: 7203 / 9984.T / AAPL）`
+          : '銘柄コードを入力して株価チャートを確認し、仮想資金で売買できます（例: 7203 / 9984.T / AAPL）'}
       </p>
 
       <form
@@ -131,7 +157,9 @@ export default function Trade() {
                     {fmtSigned(quote.change, quote.currency)}（{fmtPercent(quote.change_percent)}）
                   </span>
                 </div>
-                <div className="muted" style={{ fontSize: 11 }}>前日終値比</div>
+                <div className="muted" style={{ fontSize: 11 }}>
+                  {quote.as_of ? `${quote.as_of} の終値（前営業日比）` : '前日終値比'}
+                </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
                 <div className="period-tabs">

@@ -17,13 +17,14 @@ def get_price(ticker: str, db: Session = Depends(get_db)):
     """
     try:
         q = stock_service.get_quote(db, ticker)
-    except StockNotFoundError:
-        raise HTTPException(status_code=404, detail=f"銘柄が見つかりません: {ticker}")
+    except StockNotFoundError as e:
+        raise HTTPException(status_code=404,
+                            detail=e.message or f"銘柄が見つかりません: {ticker}")
     return StockPrice(
         ticker=q.ticker, name=q.name, price=q.price,
         prev_close=q.prev_close, change=q.change,
         change_percent=q.change_percent, currency=q.currency,
-        is_cached=q.is_cached, fetched_at=q.fetched_at,
+        is_cached=q.is_cached, fetched_at=q.fetched_at, as_of=q.as_of,
     )
 
 
@@ -37,8 +38,9 @@ def get_history(
     try:
         points = stock_service.get_history(db, ticker, period)
         quote = stock_service.get_quote(db, ticker)
-    except StockNotFoundError:
-        raise HTTPException(status_code=404, detail=f"銘柄が見つかりません: {ticker}")
+    except StockNotFoundError as e:
+        raise HTTPException(status_code=404,
+                            detail=e.message or f"銘柄が見つかりません: {ticker}")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return StockHistory(
