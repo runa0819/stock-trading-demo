@@ -9,8 +9,8 @@
     },
     {
       "name": "backend",
-      "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "cd stock-trading-demo/backend && ./.venv/bin/uvicorn app.main:app --reload --port 8000"],
+      "runtimeExecutable": "stock-trading-demo/backend/.venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--app-dir", "stock-trading-demo/backend", "--reload", "--port", "8000"],
       "port": 8000
     }
   ]

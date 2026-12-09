@@ -295,3 +295,188 @@ button.danger-ghost {
   .sidebar { width: 64px; }
   .sidebar .brand, .sidebar .label-text, .sidebar .footer-note { display: none; }
 }
+
+/* ---------- リプレイ（ヒストリカル再生） ---------- */
+
+.main-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sim-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.04);
+}
+
+.sim-bar.running { border-bottom-color: var(--accent); }
+
+.sim-bar-main {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 12px 20px;
+}
+
+.sim-clock { min-width: 220px; }
+
+.sim-clock-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.sim-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  display: inline-block;
+}
+
+.sim-dot.on { background: var(--up); animation: sim-pulse 1.2s ease-in-out infinite; }
+.sim-dot.off { background: var(--warn); }
+.sim-dot.end { background: var(--down); }
+
+@keyframes sim-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+.sim-date { font-size: 20px; font-weight: 700; line-height: 1.3; }
+.sim-meta { font-size: 12px; color: var(--muted); }
+
+.sim-controls { display: flex; align-items: center; gap: 6px; }
+.sim-controls button { padding: 8px 10px; }
+
+.sim-play {
+  min-width: 110px;
+  font-weight: 700;
+}
+
+.sim-speeds {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sim-speeds > button {
+  padding: 6px 10px;
+  font-size: 12px;
+  background: var(--panel-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sim-speeds > button:hover { color: var(--text); }
+.sim-speeds > button.active {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.sim-custom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sim-custom input { width: 72px; padding: 5px 8px; font-size: 12px; }
+.sim-custom button { padding: 5px 10px; font-size: 12px; }
+
+.sim-right {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+
+.sim-jump { display: flex; align-items: center; gap: 6px; }
+.sim-jump input { padding: 5px 8px; font-size: 12px; }
+.sim-jump button { padding: 5px 10px; font-size: 12px; }
+.sim-right .ghost { padding: 5px 10px; font-size: 12px; }
+
+.sim-progress {
+  height: 3px;
+  background: var(--panel-2);
+}
+
+.sim-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s linear;
+}
+
+/* ---------- リプレイ設定ページ ---------- */
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.preset-row button { font-size: 12px; padding: 6px 12px; }
+
+.sim-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px 16px;
+}
+
+.sim-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sim-form label.wide { grid-column: 1 / -1; }
+
+.sim-form label > span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sim-form input { width: 100%; }
+
+.sim-form-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.badge.active-badge {
+  background: var(--accent-dim);
+  color: var(--accent);
+  margin-left: 8px;
+}
+
+button.ghost.danger { color: var(--down); }
+button.ghost.danger:hover { border-color: var(--down); }
+
+@media (max-width: 900px) {
+  .sim-right { margin-left: 0; align-items: flex-start; }
+}

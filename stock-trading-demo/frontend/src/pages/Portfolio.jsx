@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
+import { useSim } from '../context/SimContext'
 import StatCard from '../components/StatCard'
 import { fmtMoney, fmtNumber, fmtPercent, fmtSigned, plClass } from '../utils/format'
 
 const POLL_MS = 30_000
 
 export default function Portfolio() {
+  const { sim } = useSim()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [updatedAt, setUpdatedAt] = useState(null)
@@ -21,11 +23,13 @@ export default function Portfolio() {
     }
   }, [])
 
+  // リアルタイムモードでは一定間隔で、リプレイ中は仮想日が変わるたびに更新する
   useEffect(() => {
     load()
+    if (sim.active) return undefined
     const t = setInterval(load, POLL_MS)
     return () => clearInterval(t)
-  }, [load])
+  }, [load, sim.active, sim.virtual_date])
 
   return (
     <div>

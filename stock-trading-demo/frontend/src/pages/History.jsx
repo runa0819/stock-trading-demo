@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
+import { useSim } from '../context/SimContext'
 import { fmtDateTime, fmtMoney, fmtNumber } from '../utils/format'
 
 export default function History() {
+  const { sim } = useSim()
   const [trades, setTrades] = useState(null)
   const [error, setError] = useState(null)
 
   useEffect(() => {
     api.getTradeHistory().then(setTrades).catch((e) => setError(e.message))
-  }, [])
+  }, [sim.active, sim.id])
 
   return (
     <div>

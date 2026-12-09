@@ -6,6 +6,7 @@ const links = [
   { to: '/portfolio', icon: '💼', label: 'ポートフォリオ' },
   { to: '/watchlist', icon: '⭐', label: 'ウォッチリスト' },
   { to: '/history', icon: '📋', label: '取引履歴' },
+  { to: '/simulation', icon: '⏮', label: 'リプレイ' },
 ]
 
 export default function Sidebar() {

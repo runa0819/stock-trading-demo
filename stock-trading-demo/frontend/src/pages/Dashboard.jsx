@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
+import { useSim } from '../context/SimContext'
 import StatCard from '../components/StatCard'
 import { fmtMoney, fmtNumber, fmtPercent, fmtSigned, plClass } from '../utils/format'
 
 const POLL_MS = 30_000
 
 export default function Dashboard() {
+  const { sim } = useSim()
   const [portfolio, setPortfolio] = useState(null)
   const [watchlist, setWatchlist] = useState([])
   const [account, setAccount] = useState(null)
@@ -29,11 +31,13 @@ export default function Dashboard() {
     }
   }, [])
 
+  // リアルタイムモードでは一定間隔で、リプレイ中は仮想日が変わるたびに更新する
   useEffect(() => {
     load()
+    if (sim.active) return undefined
     const t = setInterval(load, POLL_MS)
     return () => clearInterval(t)
-  }, [load])
+  }, [load, sim.active, sim.virtual_date])
 
   const resetAccount = async () => {
     if (!window.confirm('保有銘柄・取引履歴をすべて消去し、現金残高を初期資金に戻します。よろしいですか？')) return

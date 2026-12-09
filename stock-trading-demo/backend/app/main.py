@@ -10,7 +10,7 @@ from sqlalchemy import select
 from .config import CORS_ORIGINS, INITIAL_CASH
 from .database import Base, SessionLocal, engine
 from .models import Account
-from .routers import portfolio, stocks, trades, watchlist
+from .routers import portfolio, simulation, stocks, trades, watchlist
 
 app = FastAPI(
     title="株トレードデモAPI",
@@ -30,6 +30,7 @@ app.include_router(stocks.router)
 app.include_router(trades.router)
 app.include_router(portfolio.router)
 app.include_router(watchlist.router)
+app.include_router(simulation.router)
 
 
 @app.on_event("startup")
